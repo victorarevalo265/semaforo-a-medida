@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Semáforo a la medida</title>
+<meta name="claude:search" content="Configurador de la carcasa de semáforo modular de Tecno Móvil para impresión 3D. Se escribe solo la medida de la placa LED, de 12 a 40 cm, y todo el semáforo se recalcula: carcasa, puerta, visera, portaplaca, empaque de TPU, pasadores y tapón. Muestra el modelo 3D cerrado, abierto o en piezas y descarga todos los STL en un ZIP.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#15171a,#f3f4f5);--mut:light-dark(#5a6067,#a3a9b0);--line:light-dark(#dcdee1,#33373c);--sig:#ffc61a;--no:light-dark(#b3261e,#ff8f87)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #2f7cf6;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);grid-template-areas:"stage ctrl" "stage files";grid-template-rows:auto 1fr;min-height:100vh}
+#ctrl{grid-area:ctrl;padding:28px 28px 20px}
+#files{grid-area:files;padding:0 28px 32px}
+#stage{grid-area:stage;background:var(--sig);color:#15171a;position:sticky;top:0;height:100vh;min-height:520px;display:flex;flex-direction:column}
+h1{font-size:clamp(32px,3vw,42px);line-height:1.05;font-weight:900;text-wrap:balance}
+#ctrl>p{color:var(--mut);margin-top:8px}
+.size{margin-top:22px}
+.size label{font-weight:700;display:block;margin-bottom:8px}
+.num{display:grid;grid-template-columns:60px minmax(0,1fr) 60px;border:2px solid var(--ink);border-radius:14px;overflow:hidden;position:relative}
+.num button{border:0;background:var(--ink);color:var(--bg);font-size:28px;font-weight:700;min-height:76px}
+.num div{display:flex;align-items:center;justify-content:center;gap:8px}
+.num input{width:3.1ch;border:0;background:none;text-align:right;font-size:46px;font-weight:900;padding:6px 0 0;outline-offset:-4px;font-variant-numeric:tabular-nums}
+.num span{font-size:22px;font-weight:700;padding-top:14px}
+.chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
+.chips button{padding:3px 0 0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--sig);border-color:var(--sig);color:#15171a}
+#err{color:var(--no);font-size:15px;min-height:24px;margin-top:6px}
+#all{width:100%;min-height:58px;border:0;border-radius:14px;background:#0b7a3b;color:#fff;font-weight:700;font-size:18px;padding-top:4px}
+#all:disabled,.dl:disabled{opacity:.45;cursor:wait}
+#msg{font-size:14px;color:var(--mut);min-height:22px;margin-top:6px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);grid-template-areas:"ctrl" "stage" "files"}#ctrl{padding:20px 16px 12px}#files{padding:20px 16px 32px}#stage{position:relative;height:min(74vh,560px);min-height:420px}}
+</style>
+<main>
+<section id="ctrl">
+<h1>Semáforo a la medida</h1>
+<p>Escribe la medida de la placa LED y todas las piezas se ajustan solas.</p>
+<div class="size">
+<label for="placa">Placa LED (lado o diámetro)</label>
+<div class="num"><button id="menos" aria-label="Medio centímetro menos">−</button><div><input id="placa" type="text" inputmode="decimal" autocomplete="off" value="20" aria-describedby="err"><span>cm</span></div><button id="mas" aria-label="Medio centímetro más">+</button></div>
+<div class="chips" id="chips"></div>
+<p id="err" role="alert"></p>
+</div>
+<button id="all" disabled>Descargar todas las piezas (.zip)</button>
+<p id="msg" role="status">Preparando el modelo…</p>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:0;padding:16px;position:absolute;z-index:2;inset:0 0 auto}
+.bar button{min-height:44px;padding:4px 18px 0;border:2px solid #15171a;margin-right:-2px;background:none;font-weight:700}
+.bar button:first-child{border-radius:12px 0 0 12px}.bar button:last-child{border-radius:0 12px 12px 0}
+.bar button[aria-pressed=true]{background:#15171a;color:var(--sig)}
+#view{flex:1;min-height:0;touch-action:none;position:relative}
+#view canvas{display:block;width:100%;height:100%;cursor:grab}
+#wait{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;pointer-events:none;text-align:center;padding:16px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#15171a;color:#fff}
+.figs div{padding:14px 16px 12px;border-left:1px solid #3a3e44}.figs div:first-child{border:0}
+.figs b{display:block;font-size:clamp(19px,2vw,26px);font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.figs span{font-size:14px;color:#c4c8cd}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div:nth-child(3){border-left:0}.bar{padding:12px}}
+</style>
+<section id="stage" aria-label="Vista previa en 3D">
+<div class="bar" id="vista"><button data-v="cerrado">Cerrado</button><button data-v="abierto">Abierto</button><button data-v="piezas">Piezas</button></div>
+<div id="view"><div id="wait">Cargando el modelo 3D…</div></div>
+<div class="figs" id="figs"></div>
+</section>
+
+<style>
+#cama{padding:12px 0 14px;border-top:2px solid var(--ink);font-weight:600}
+#files h2{font-size:20px;font-weight:900;margin:6px 0 2px}
+.pz{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pz b{display:block;line-height:1.25}.pz small{font-size:14px;color:var(--mut);display:block;font-variant-numeric:tabular-nums}
+.dl{min-height:44px;padding:3px 16px 0;border:1px solid var(--ink);border-radius:10px;background:none;font-weight:700}
+details{margin-top:18px}summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}summary::after{content:"+";margin-left:auto;font-size:22px}details[open] summary::after{content:"−"}
+details ul{margin:0 0 12px;padding-left:20px;display:grid;gap:5px;font-size:15px}
+</style>
+<section id="files">
+<p id="cama"></p>
+<h2>Piezas</h2>
+<div id="lista"></div>
+<details><summary>Qué comprar y cómo imprimir</summary><ul id="compra"></ul></details>
+</section>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+<script>
+// Contorno de las letras del logo (unidades: 1000 por em)
+const GLY={"T":{"w":611,"c":[[[600,577],[377,577],[377,0],[233,0],[233,577],[11,577],[11,688],[600,688],[600,577]]]},"E":{"w":667,"c":[[[628,0],[67,0],[67,688],[608,688],[608,577],[211,577],[211,404],[578,404],[578,292],[211,292],[211,111],[628,111],[628,0]]]},"C":{"w":722,"c":[[[388,104],[388,104],[429,107],[466,118],[499,136],[527,162],[550,194],[569,234],[569,234],[695,187],[680,155],[664,126],[645,100],[624,77],[601,56],[576,39],[549,24],[520,12],[490,2],[458,-4],[424,-8],[388,-10],[388,-10],[335,-7],[286,1],[241,14],[200,32],[164,56],[132,84],[104,118],[81,155],[64,197],[51,243],[44,293],[41,347],[41,347],[43,401],[51,451],[63,497],[80,538],[102,575],[128,607],[160,635],[195,658],[235,676],[280,688],[329,696],[382,698],[382,698],[421,697],[458,693],[492,686],[523,677],[552,665],[579,650],[603,632],[625,612],[644,590],[660,565],[675,537],[686,507],[686,507],[559,472],[553,489],[545,504],[535,519],[524,532],[511,544],[496,554],[480,564],[463,571],[445,577],[426,582],[406,584],[385,585],[385,585],[354,583],[325,578],[299,570],[275,558],[255,543],[237,524],[221,503],[208,478],[199,450],[192,419],[187,385],[186,347],[186,347],[187,309],[192,274],[199,243],[209,214],[222,188],[238,166],[257,147],[278,131],[302,119],[328,110],[357,105],[388,104]]]},"N":{"w":722,"c":[[[655,0],[486,0],[186,530],[189,505],[191,482],[193,460],[194,440],[195,422],[195,406],[195,406],[195,0],[67,0],[67,688],[231,688],[536,154],[533,178],[531,201],[529,224],[528,246],[527,268],[527,288],[527,288],[527,688],[655,688],[655,0]]]},"O":{"w":778,"c":[[[736,347],[736,347],[735,312],[731,278],[725,246],[717,215],[706,186],[693,158],[678,132],[661,108],[642,86],[620,67],[597,49],[572,33],[545,20],[516,9],[486,1],[455,-5],[422,-9],[387,-10],[387,-10],[335,-7],[287,1],[243,14],[202,33],[166,57],[133,86],[105,119],[82,157],[64,199],[51,244],[44,294],[41,347],[41,347],[44,400],[51,449],[64,495],[82,536],[105,573],[133,605],[165,634],[202,657],[243,675],[287,688],[336,696],[388,698],[388,698],[441,696],[489,688],[534,675],[574,657],[611,633],[644,604],[672,571],[695,534],[713,493],[726,448],[733,400],[736,347]],[[589,347],[589,347],[587,383],[583,416],[576,446],[565,474],[552,499],[536,522],[517,541],[496,557],[473,569],[447,578],[419,583],[388,585],[388,585],[357,583],[329,578],[302,569],[279,557],[258,541],[239,522],[223,500],[209,475],[199,447],[192,417],[188,383],[186,347],[186,347],[188,311],[192,277],[200,246],[210,218],[224,192],[240,169],[259,149],[280,132],[304,120],[329,111],[357,105],[387,104],[387,104],[418,105],[447,111],[473,119],[496,132],[518,148],[536,167],[552,190],[566,215],[576,244],[583,275],[587,310],[589,347]]]},"M":{"w":833,"c":[[[766,0],[638,0],[638,417],[638,422],[638,426],[638,431],[638,436],[638,441],[638,445],[639,453],[639,465],[640,483],[641,506],[642,534],[643,567],[643,567],[632,525],[622,488],[613,455],[605,427],[598,403],[592,384],[592,384],[468,0],[365,0],[241,384],[189,567],[191,531],[192,500],[193,473],[194,450],[195,431],[195,417],[195,417],[195,0],[67,0],[67,688],[260,688],[383,303],[394,266],[417,174],[448,284],[574,688],[766,688],[766,0]]]},"Ó":{"w":778,"c":[[[736,347],[736,347],[735,312],[731,278],[725,246],[717,215],[706,186],[693,158],[678,132],[661,108],[642,86],[620,67],[597,49],[572,33],[545,20],[516,9],[486,1],[455,-5],[422,-9],[387,-10],[387,-10],[335,-7],[287,1],[243,14],[202,33],[166,57],[133,86],[105,119],[82,157],[64,199],[51,244],[44,294],[41,347],[41,347],[44,400],[51,449],[64,495],[82,536],[105,573],[133,605],[165,634],[202,657],[243,675],[287,688],[336,696],[388,698],[388,698],[441,696],[489,688],[534,675],[574,657],[611,633],[644,604],[672,571],[695,534],[713,493],[726,448],[733,400],[736,347]],[[589,347],[589,347],[587,383],[583,416],[576,446],[565,474],[552,499],[536,522],[517,541],[496,557],[473,569],[447,578],[419,583],[388,585],[388,585],[357,583],[329,578],[302,569],[279,557],[258,541],[239,522],[223,500],[209,475],[199,447],[192,417],[188,383],[186,347],[186,347],[188,311],[192,277],[200,246],[210,218],[224,192],[240,169],[259,149],[280,132],[304,120],[329,111],[357,105],[387,104],[387,104],[418,105],[447,111],[473,119],[496,132],[518,148],[536,167],[552,190],[566,215],[576,244],[583,275],[587,310],[589,347]],[[388,747],[305,747],[305,762],[428,886],[554,886],[554,865],[388,747]]]},"V":{"w":667,"c":[[[660,688],[407,0],[261,0],[7,688],[157,688],[299,246],[303,231],[309,213],[314,192],[321,169],[328,144],[335,116],[335,116],[345,158],[370,246],[511,688],[660,688]]]},"I":{"w":278,"c":[[[211,0],[67,0],[67,688],[211,688],[211,0]]]},"L":{"w":611,"c":[[[580,0],[67,0],[67,688],[211,688],[211,111],[580,111],[580,0]]]}," ":{"w":278,"c":[]}};
+// ---------- Geometría del semáforo: todo sale de P = medida de la placa LED (mm) ----------
+// Con P = 200 reproduce el semáforo de 20 de Fusion; desde P = 250 usa el diseño reforzado del de 30.
+function semaforo(w, P, GLY) {
+  const {Manifold: M, CrossSection: CS} = w;
+  const R = P / 2, big = P >= 250, A = R + 13, PI = Math.PI, S2 = Math.SQRT1_2;
+  const SEG = 128, sg = r => r > 40 ? 180 : r > 8 ? 72 : 36;
+  const uni = a => M.union(a), dif = (a, b) => b.length ? a.subtract(M.union(b)) : a;
+  const cyl = (x, y, z0, z1, r) => M.cylinder(z1 - z0, r, r, sg(r)).translate([x, y, z0]);
+  const cs = p => new CS([p], 'NonZero');
+  const ext = (p, z0, z1) => (p instanceof CS ? p : cs(p)).extrude(z1 - z0).translate([0, 0, z0]);
+  const box = (x0, x1, y0, y1, z0, z1) => M.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]);
+  // perfil (x,z) extruido a lo ancho en y
+  const alongY = (p, yc, wid) => cs(p).extrude(wid).rotate([90, 0, 0]).translate([0, yc + wid / 2, 0]);
+  const rr = (a, r, n = 14) => { const o = []; for (const [sx, sy, t0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]])
+    for (let i = 0; i <= n; i++) { const t = (t0 + i / n) * PI / 2; o.push([sx * (a - r) + r * Math.cos(t), sy * (a - r) + r * Math.sin(t)]); } return o; };
+  const four = f => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => f(sx, sy));
+  const ring = n => Array.from({length: n}, (_, i) => i);
+  const rot = (m, q) => m.rotate([0, 0, 90 * q]);          // caras: 0 = +X, 1 = +Y, 2 = -X, 3 = -Y
+
+  // medidas que dependen de la placa
+  const WB = Math.max(A - 38, Math.min(62, A - 4));         // medio fondo (mínimo para que quepa la fuente)
+  const hY = big ? A - 47 : Math.max(A - 33, 40);           // centro de cada bisagra
+  const q = big ? A - 8.5 : A - 9, rq = big ? 5.5 : 6;      // tornillos de cierre
+  const led = big ? A - 78 : Math.max(24, A - 58);          // repisas del portaplaca
+  const bh = big ? A - 55 : Math.max(40, A - 38), bz = big ? [58, 84] : [60, 100];   // pernos entre módulos
+  const m6 = big ? 60 : 40, XA = -(A + 5.5);
+  const L = Math.round(big ? 1.6 * R : 1.65 * R);           // largo de la visera
+
+  // letras
+  const word = 'TECNO MÓVIL', capU = 688;
+  const width = [...word].reduce((s, c) => s + GLY[c].w, 0);
+  const glyphCS = (c, h) => { const k = h / capU; return GLY[c].c.length ? new CS(GLY[c].c.map(l => l.map(([x, y]) => [x * k, y * k])), 'NonZero') : null; };
+  const flatText = h => { let x = -width / 2 * h / capU; const o = []; for (const c of word) { const g = glyphCS(c, h); if (g) o.push(g.translate([x, -h / 2])); x += GLY[c].w * h / capU; } return CS.union(o); };
+  const arcText = (h, r) => { let x = -width / 2 * h / capU; const o = []; for (const c of word) { const a = GLY[c].w * h / capU, g = glyphCS(c, h); if (g) { const t = (x + a / 2) / r; o.push(g.translate([-a / 2, r]).rotate(-t * 180 / PI)); } x += a; } return CS.union(o); };
+
+  // ===== CARCASA =====
+  function carcasa() {
+    const ins = A - WB, th = Math.atan2(ins, 45), t = 10 * Math.tan(th / 2), rb = big ? 12 : 10;
+    const line = z => WB + ins * z / 45, rc = z => rb + (12 - rb) * Math.min(1, z / 45);
+    const arcP = r => ring(7).map(i => { const a = -th + th * i / 6; return [A - 10 + r * Math.cos(a), 45 + t + r * Math.sin(a)]; });
+    const hull = (lv, d) => M.hull(lv.flatMap(([a, z]) => rr(a, Math.max(1, rc(z) - d)).map(p => [p[0], p[1], z])));
+    const outer = hull([[WB, 0], ...arcP(10), [A, 115]], 0);
+    const inner = hull([[line(3) - 3 / Math.cos(th), 3], ...arcP(7), [A - 3, 116]], 3);
+    const add = [], cut = [], wall = -(A - 1);
+    for (const s of [1, -1]) for (const d of [-14, 14]) {
+      const y = s * hY + d, p = [[wall, 91.5], [wall, 115], ...ring(17).map(i => [XA + 5 * Math.cos(PI * i / 16), 115 + 5 * Math.sin(PI * i / 16)]), [XA - 5, 103]];
+      add.push(alongY(p.slice().reverse(), y, 12));
+    }
+    cut.push(cyl(0, 0, -400, 400, 2.1).rotate([90, 0, 0]).translate([XA, 0, 115]));
+    // postes de cierre, rebajados para que la placa cuadrada entre sin rozar
+    const lim = (2 * R + 1.2) * S2;
+    four((sx, sy) => { const a = Math.atan2(sy, sx) * 180 / PI;
+      add.push(cyl(sx * q, sy * q, 97, 115, rq).intersect(box(lim, 3 * A, -50, 50, 90, 120).rotate([0, 0, a])));
+      cut.push(cyl(sx * q, sy * q, 107, 116, 2.85)); });
+    const X = (y, z, x0, x1, r) => M.cylinder(x1 - x0, r, r, sg(r)).rotate([0, 90, 0]).translate([x0, y, z]);
+    for (const f of [0, 1, 2, 3]) {
+      if (f % 2) cut.push(rot(X(0, 80, A - 3.5, A + 1, 15.75), f));   // arriba y abajo: paso de cables abierto
+      else cut.push(rot(X(0, 80, A - 3.5, A - .6, 15.75).subtract(X(0, 80, A - 4, A, 14.25)), f));   // lados: tapa para romper
+      if (f != 2) for (const h of [bh, -bh]) for (const z of bz) { add.push(rot(X(h, z, A - 6.2, A - 2.6, 7), f)); cut.push(rot(X(h, z, A - 7, A - .6, 2.75), f)); }
+      if (big || f % 2 == 0) for (const s of [1, -1]) {
+        const p = big ? [[A - 2.5, 71.5], [A - 2.5, 96], [A - 13, 96], [A - 13, 82]] : [[A - 2.5, 71.5], [A - 2.5, 96], [A - 17, 96], [A - 17, 86]];
+        add.push(rot(alongY(p, s * led, 14), f)); cut.push(rot(cyl(big ? A - 8 : A - 10, s * led, 90, 97, 2), f));
+      }
+    }
+    cut.push(cyl(0, 0, .6, 3.6, 14.25).subtract(cyl(0, 0, 0, 4, 12.75)));
+    four((sx, sy) => { add.push(cyl(sx * m6, sy * m6, 2.5, 6, 8), cyl(sx * 30, sy * 55, 2.5, 11, 4)); cut.push(cyl(sx * m6, sy * m6, .6, 7, 3.25), cyl(sx * 30, sy * 55, 5, 12, 2)); });
+    const h = big ? .12 * WB : .1333 * WB, yc = big ? WB - 23 : Math.max(WB - 15, 54);
+    cut.push(flatText(h).extrude(1.6).rotate([0, 180, 0]).translate([0, -yc, .6]));
+    return dif(uni([dif(outer, [inner]), ...add]), cut);
+  }
+
+  // ===== PUERTA =====
+  function puerta() {
+    const lip = dif(ext(rr(A - 3.4, 8.6), 110, 116.5), [ext(rr(A - 5.4, 6.6), 109, 117), ...four((sx, sy) => { const a = A - 21, b = A + 10; return box(Math.min(sx * a, sx * b), Math.max(sx * a, sx * b), Math.min(sy * a, sy * b), Math.max(sy * a, sy * b), 109, 116); })]);
+    const add = [ext(rr(A, 12), 116, 120), lip], cut = [cyl(0, 0, 100, 130, R - 4), cyl(0, 0, 100, 118.8, R + .4)];
+    const rv = R + (big ? 18 : 16);
+    four((sx, sy) => { const x = sx * rv * S2, y = sy * rv * S2;
+      add.push(cyl(x, y, 113, 116.5, big ? 5.5 : 4.5), cyl(sx * q, sy * q, 115, 116.5, 3.5));
+      cut.push(cyl(x, y, 113.5, 121, big ? 2.85 : 2), cyl(sx * q, sy * q, 114, 121, 2.25)); });
+    const n = big ? 8 : 4, ri = R + (big ? 4.3 : 4);
+    for (const i of ring(n)) { const a = (i + .5) * 2 * PI / n; cut.push(cyl(ri * Math.cos(a), ri * Math.sin(a), 110, 119.2, 2).intersect(box(-900, 900, -900, 900, 115, 119.2))); }
+    const p0 = [XA + .503, 110.025], p1 = [-(A + .601), 116], c = [XA, 115], a0 = Math.atan2(p0[1] - c[1], p0[0] - c[0]), a1 = Math.atan2(p1[1] - c[1], p1[0] - c[0]);
+    const kn = [[-(A - 1), 120], [XA - 5, 120], [XA - 5, 115], ...ring(9).map(i => { const a = -PI + (a0 + PI) * i / 9; return [XA + 5 * Math.cos(a), 115 + 5 * Math.sin(a)]; }).slice(1), ...ring(9).map(i => { const a = a0 + (a1 - a0) * i / 8; return [XA + 5 * Math.cos(a), 115 + 5 * Math.sin(a)]; }), [-(A - 1), 116]];
+    for (const s of [1, -1]) add.push(alongY(kn, s * hY, 15));
+    cut.push(cyl(0, 0, -400, 400, 2.3).rotate([90, 0, 0]).translate([XA, 0, 115]));
+    const canal = dif(ext(rr(A - 1.2, 10.8), 116, 117.5), [ext(rr(A - 3.4, 8.6), 115, 118)]);
+    return dif(uni(add), [...cut, canal]);
+  }
+
+  // ===== VISERA =====
+  function visera() {
+    const ro = R + (big ? 2.8 : 2.4), rv = R + (big ? 18 : 16), ears = four((sx, sy) => [sx * rv * S2, sy * rv * S2]);
+    let b = uni([cyl(0, 0, 120, 124, R + 12), cyl(0, 0, 120, 120 + L, ro), ...ears.map(([x, y]) => cyl(x, y, 120, 124, big ? 9 : 8))]);
+    const zt = 120 + L, y0 = -(R + (big ? 6 : 4)), y1 = big ? -7.5 * R / 150 : -5 * R / 100;
+    const k = cs([[y0 - 40, 130], [y0, 130], [y1, zt], [y1, zt + 20], [y0 - 40, zt + 20]]).extrude(900).rotate([90, 0, 0]).rotate([0, 0, 90]).translate([-450, 0, 0]);
+    b = dif(b, [cyl(0, 0, 119, 121 + L, R), k, ...ears.map(([x, y]) => cyl(x, y, 119, 125, big ? 2.25 : 1.7))]);
+    const h = big ? 5 : Math.min(4.5, .045 * R + .6);
+    return uni([b, arcText(h, big ? R + 4.6 : R + 6).extrude(1.3).translate([0, 0, 123.5])]);
+  }
+
+  // ===== PORTAPLACA =====
+  function portaplaca() {
+    const T = big ? 9.6 : 6.8, z1 = 96 + T, cut = [cyl(0, 0, 90, 120, R)]; let b;
+    if (big) {
+      const e = A - 4, h = 2 * R - .4 - e; b = ext([[e, -h], [e, h], [h, e], [-h, e], [-e, h], [-e, -h], [-h, -e], [h, -e]], 96, z1);
+      const g = R + .5; cut.push(box(-g, g, -g, g, z1 - 1.4, z1 + 1));
+      for (const f of [0, 1, 2, 3]) for (const s of [1, -1]) cut.push(rot(cyl(A - 8, s * led, 90, 120, 1.7), f), rot(cyl(R + 3.6, s * 10, 90, 120, 2), f));
+    } else {
+      b = uni([cyl(0, 0, 96, z1, R + 5), ...[1, -1].map(s => box(-(R + 9.5), R + 9.5, s * led - 8, s * led + 8, 96, z1))]);
+      cut.push(cyl(0, 0, z1 - 1.4, z1 + 1, R + .5)); const xc = Math.sqrt((R + 4) ** 2 - led ** 2);
+      four((sx, sy) => cut.push(cyl(sx * (R + 3), sy * led, 90, 120, 1.7), cyl(sx * xc, sy * led, 90, 120, 2)));
+    }
+    return dif(b, cut);
+  }
+
+  // ===== EMPAQUE TPU =====
+  function empaque() {
+    const band = (o, i, z0, z1) => dif(ext(rr(o, Math.max(.5, o - (A - 12))), z0, z1), [ext(rr(i, Math.max(.5, i - (A - 12))), z0 - 1, z1 + 1)]);
+    if (!big) { const p = [band(A - 1.4, A - 3.2, 115, 117.5)]; for (const i of ring(4)) { const a = (i + .5) / 4 * PI / 2, d = .7 * (1 - Math.sin(a)); p.push(band(A - 1.4 - d, A - 3.2 + d, 114.3 + .7 * (1 - Math.cos((i) / 4 * PI / 2)), 115.05)); } return uni(p); }
+    const p = [band(A - 1.4, A - 3.2, 116, 117.4)], n = 10;     // base + labio inclinado flexible
+    for (const i of ring(n)) { const d = 1.5 * (i + .5) / n; p.push(band(A - 2 + d, A - 3.1 + d, 116 - 1.5 * (i + 1) / n, 116 - 1.5 * i / n + .02)); }
+    return uni(p);
+  }
+
+  // ===== PASADORES Y TAPÓN (siempre iguales) =====
+  function pasador(y) {
+    const m = uni([M.cylinder(2.5, 4, 4, 48), M.cylinder(43.2 - .5, 2.05, 2.05, 48), M.cylinder(.8, 2.05, 1.25, 48).translate([0, 0, 42.7])]).rotate([0, 90, 0]).translate([-21.75, y, 1.7]);
+    return m.intersect(box(-50, 50, -50, 50, 0, 20));
+  }
+  function tapon() {
+    const b = uni([cyl(0, 0, 0, 2.5, 20), cyl(0, 0, 2, 7, 15.5), cyl(0, 0, 5.7, 6.4, 16.2), M.cylinder(.6, 16.2, 15.6, 72).translate([0, 0, 6.4])]);
+    return dif(b, [cyl(0, 0, 2.5, 8, 13), box(-18, 18, -1, 1, 3, 8), box(-1, 1, -18, 18, 3, 8)]);
+  }
+
+  const flip = (m, z) => m.rotate([180, 0, 0]).translate([0, 0, z]);
+  const c = carcasa(), d = puerta(), v = visera(), p = portaplaca(), e = empaque();
+  const pins = uni([pasador(-7.5), pasador(7.5)]), t = tapon();
+  return {P, R, A, L, big, XA, hY, q, led, bh, bz,
+    // montado: posición real en el semáforo · imprimir: apoyado en la cama
+    piezas: [
+      {id: 'carcasa', n: 'Carcasa', montado: c, imprimir: c, mat: 'PETG o ASA'},
+      {id: 'puerta', n: 'Puerta', montado: d, imprimir: flip(d, 120), mat: 'PETG o ASA'},
+      {id: 'visera', n: 'Visera', montado: v, imprimir: v.translate([0, 0, -120]), mat: 'PETG o ASA'},
+      {id: 'portaplaca', n: 'Portaplaca', montado: p, imprimir: p.translate([0, 0, -96]), mat: 'PETG o ASA'},
+      {id: 'empaque', n: 'Empaque', montado: e, imprimir: flip(e, big ? 117.4 : 117.5), mat: 'TPU 95A'},
+      {id: 'pasadores', n: 'Pasadores de bisagra (2)', montado: null, imprimir: pins, mat: 'PETG o ASA'},
+      {id: 'tapon', n: 'Tapón pasacables', montado: null, imprimir: t, mat: 'PETG o ASA'},
+    ]};
+}
+
+</script>
+<script type="module">
+const $=id=>document.getElementById(id),MIN=12,MAX=40;
+const f1=v=>String(Math.round(v*10)/10),cm=v=>f1(v/10);
+let P=20,vista='cerrado',S=null,W=null,V=null,DL=null;
+try{const s=JSON.parse(localStorage.getItem('semaforoTM')||'{}');if(s.P>=MIN&&s.P<=MAX)P=s.P;if(['cerrado','abierto','piezas'].includes(s.vista))vista=s.vista}catch(e){}
+const save=()=>{try{localStorage.setItem('semaforoTM',JSON.stringify({P,vista}))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>({P,vista}));
+
+$('chips').innerHTML=[15,20,25,30,35,40].map(v=>`<button data-v="${v}" aria-label="${v} centímetros">${v}</button>`).join('');
+
+// ---------- medida (lo único que se cambia) ----------
+let timer;
+function poner(v,deCampo){
+  if(!(v>=MIN&&v<=MAX)){$('err').textContent=`Escribe una medida entre ${MIN} y ${MAX} cm.`;clearTimeout(timer);bloquear(true);return}
+  $('err').textContent='';P=Math.round(v*10)/10;if(!deCampo)$('placa').value=f1(P);
+  for(const b of $('chips').children)b.setAttribute('aria-pressed',String(+b.dataset.v===P));
+  save();bloquear(true);clearTimeout(timer);timer=setTimeout(calcular,deCampo?350:30);
+}
+const leer=()=>{const t=$('placa').value.trim().replace(',','.');return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):NaN};
+$('placa').addEventListener('input',()=>poner(leer(),true));
+$('placa').addEventListener('blur',()=>{if(!(leer()>=MIN&&leer()<=MAX)){poner(P)}else $('placa').value=f1(P)});
+$('placa').addEventListener('focus',e=>e.target.select());
+$('placa').addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();paso(e.key==='ArrowUp'?.5:-.5)}});
+const paso=d=>poner(Math.min(MAX,Math.max(MIN,P+d)));
+$('mas').onclick=()=>paso(.5);$('menos').onclick=()=>paso(-.5);
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b)poner(+b.dataset.v)};
+function bloquear(x){$('all').disabled=x;for(const b of document.querySelectorAll('.dl'))b.disabled=x}
+
+// ---------- cálculo ----------
+const dims=m=>{const b=m.boundingBox();return [0,1,2].map(i=>b.max[i]-b.min[i])};
+function malla(m){const g=m.getMesh(),n=g.numProp,v=g.vertProperties,t=g.triVerts,o=new Float32Array(t.length*3);for(let i=0;i<t.length;i++){const k=t[i]*n;o[i*3]=v[k];o[i*3+1]=v[k+1];o[i*3+2]=v[k+2]}return o}
+function calcular(){
+  if(!W)return;
+  try{
+    const s=semaforo(W,P*10,GLY);
+    s.piezas=s.piezas.map(p=>{const r={id:p.id,n:p.n,mat:p.mat,d:dims(p.imprimir),imp:malla(p.imprimir),mon:p.montado?malla(p.montado):null,ok:p.imprimir.status()==='NoError'&&p.imprimir.volume()>0};return r});
+    if(s.piezas.some(p=>!p.ok))throw new Error('pieza inválida');
+    S=s;
+  }catch(e){console.error(e);$('msg').textContent='No se pudo calcular esta medida. Prueba con otra o recarga la página.';return}
+  $('wait').hidden=true;pintarDatos();V?.modelo();bloquear(false);$('msg').textContent=`Listo para placa de ${f1(P)} cm.`;
+}
+const archivo=p=>`${S.piezas.indexOf(p)+1}_${p.id}_placa_${f1(P).replace('.','-')}cm.stl`;
+function compras(){
+  const n=S.big?8:4;
+  return [
+    `Vidrio o acrílico redondo de Ø ${f1(P*10)} × 3 mm.`,
+    `Cierre de la puerta: 4 insertos M4 y 4 tornillos M4×12.`,
+    `Visera: 4 insertos ${S.big?'M4 y 4 tornillos M4×10':'M3 y 4 tornillos M3×8'}.`,
+    `Portaplaca a la carcasa: ${n} insertos M3 y ${n} tornillos M3×${S.big?16:12} con arandela.`,
+    `Placa LED: ${n} insertos M3 y ${n} tornillos M3×8 con arandela ancha de Ø 12 mm.`,
+    `Vidrio a la puerta: ${n} insertos M3 cortos (3 mm) y ${n} tornillos M3×5 con arandela ancha.`,
+    `Para unir dos módulos: 4 tornillos M5×20 con tuerca de seguridad. Perfora la capa delgada de los agujeros que vayas a usar.`,
+    `Bisagra: los 2 pasadores impresos${S.big?' sirven para probar; en la calle usa 2 tornillos M4×50 inoxidables con tuerca de seguridad':' o 2 tornillos M4×50 inoxidables con tuerca de seguridad'}.`,
+    `Carcasa, puerta, visera y portaplaca en PETG o ASA; el empaque en TPU 95A. PLA no: se deforma al sol.`,
+    `Los STL ya vienen acostados como se imprimen. Solo la carcasa lleva soportes, pintados debajo de los 4 postes de las esquinas.`,
+    `Las puntas de los LED pueden sobresalir hasta 9 mm de la placa.`,
+    `Tapón: imprime uno por cada paso de cables que quede sin usar, arriba o abajo.`];
+}
+function pintarDatos(){
+  const c=S.piezas[0].d,mx=Math.max(...S.piezas.map(p=>Math.max(p.d[0],p.d[1]))),mz=Math.max(...S.piezas.map(p=>p.d[2]));
+  const F=[[`${cm(2*S.A)} × ${cm(2*S.A)}`,'cm de frente'],[cm(120+S.L),'cm de fondo con visera'],[`Ø ${f1(P)}`,'cm de vidrio'],[`${cm(c[0])} × ${cm(c[1])}`,'cm la pieza más grande']];
+  $('figs').innerHTML=F.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+  const up=v=>Math.ceil((v+6)/10);
+  $('cama').textContent=`Necesitas una cama de al menos ${up(mx)} × ${up(mx)} cm y ${up(mz)} cm de alto.`;
+  $('lista').innerHTML=S.piezas.map((p,i)=>`<div class="pz"><div><b>${p.n}</b><small>${p.d.map(f1).join(' × ')} mm · ${p.mat}</small></div><button class="dl" data-i="${i}" aria-label="Descargar ${p.n}">STL</button></div>`).join('');
+  $('compra').innerHTML=compras().map(x=>`<li>${x}</li>`).join('');
+}
+
+// ---------- archivos ----------
+function stl(T){const n=T.length/9,b=new ArrayBuffer(84+50*n),d=new DataView(b);d.setUint32(80,n,true);let o=84;
+  for(let i=0;i<T.length;i+=9){const ux=T[i+3]-T[i],uy=T[i+4]-T[i+1],uz=T[i+5]-T[i+2],vx=T[i+6]-T[i],vy=T[i+7]-T[i+1],vz=T[i+8]-T[i+2];let a=uy*vz-uz*vy,e=uz*vx-ux*vz,c=ux*vy-uy*vx;const l=Math.hypot(a,e,c)||1;
+    d.setFloat32(o,a/l,true);d.setFloat32(o+4,e/l,true);d.setFloat32(o+8,c/l,true);for(let k=0;k<9;k++)d.setFloat32(o+12+k*4,T[i+k],true);o+=50}
+  return new Uint8Array(b)}
+const CRC=new Uint32Array(256).map((_,i)=>{for(let k=0;k<8;k++)i=i&1?0xEDB88320^(i>>>1):i>>>1;return i>>>0});
+const crc=u=>{let c=~0;for(const x of u)c=CRC[(c^x)&255]^(c>>>8);return ~c>>>0};
+function zip(fs){const E=new TextEncoder(),out=[],cen=[];let off=0,cs=0;const dt=new Date(),tm=dt.getHours()<<11|dt.getMinutes()<<5,dd=(dt.getFullYear()-1980)<<9|(dt.getMonth()+1)<<5|dt.getDate();
+  for(const [n,u] of fs){const nb=E.encode(n),c=crc(u),h=new DataView(new ArrayBuffer(30)),g=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(10,tm,true);h.setUint16(12,dd,true);h.setUint32(14,c,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nb.length,true);
+    g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(8,0x800,true);g.setUint16(12,tm,true);g.setUint16(14,dd,true);g.setUint32(16,c,true);g.setUint32(20,u.length,true);g.setUint32(24,u.length,true);g.setUint16(28,nb.length,true);g.setUint32(42,off,true);
+    out.push(new Uint8Array(h.buffer),nb,u);cen.push(new Uint8Array(g.buffer),nb);off+=30+nb.length+u.length;cs+=46+nb.length}
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,fs.length,true);e.setUint16(10,fs.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...out,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+if(window.claude?.use)claude.use('downloads').then(x=>{DL=x}).catch(()=>{});
+async function bajar(nombre,blob){
+  if(DL){try{await DL.save({filename:nombre,data:blob});$('msg').textContent='Listo: '+nombre}
+    catch(e){$('msg').textContent=e?.code==='declined'?'Descarga cancelada.':'No se pudo descargar aquí. Abre la página en el navegador de la computadora.'}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);$('msg').textContent='Descargando '+nombre}
+$('all').onclick=()=>{if(!S)return;
+  const txt=['SEMÁFORO TECNO MÓVIL',`Placa LED: ${f1(P)} cm`,'','PIEZAS (medidas en mm, como van en la cama)',...S.piezas.map(p=>`- ${archivo(p)}: ${p.d.map(f1).join(' x ')} · ${p.mat}`),'',$('cama').textContent,'','QUÉ COMPRAR Y CÓMO IMPRIMIR',...compras().map(x=>'- '+x),''].join('\r\n');
+  bajar(`semaforo_placa_${f1(P).replace('.','-')}cm.zip`,zip([...S.piezas.map(p=>[archivo(p),stl(p.imp)]),['LEEME.txt',new TextEncoder().encode('\ufeff'+txt)]]))};
+$('lista').onclick=e=>{const b=e.target.closest('.dl');if(!b||!S)return;const p=S.piezas[+b.dataset.i];bajar(archivo(p),new Blob([stl(p.imp)],{type:'model/stl'}))};
+
+// ---------- vista ----------
+const marcar=()=>{for(const b of $('vista').children)b.setAttribute('aria-pressed',String(b.dataset.v===vista))};
+$('vista').onclick=e=>{const b=e.target.closest('button');if(!b)return;const antes=vista;vista=b.dataset.v;marcar();save();V?.cambiar(antes)};
+marcar();
+async function iniciarVista(){
+  const T=await import('three'),{OrbitControls}=await import('three/addons/controls/OrbitControls.js');
+  const host=$('view'),r=new T.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(2,devicePixelRatio));host.prepend(r.domElement);
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,1,10,12000);
+  sc.add(new T.HemisphereLight(0xffffff,0x8a7a4a,2.2));
+  const l1=new T.DirectionalLight(0xffffff,3.2);l1.position.set(-400,700,900);sc.add(l1);const l2=new T.DirectionalLight(0xffffff,1.6);l2.position.set(700,-100,500);sc.add(l2);const l3=new T.DirectionalLight(0xffffff,1.2);l3.position.set(0,300,-800);sc.add(l3);
+  const oc=new OrbitControls(cam,r.domElement);oc.enablePan=false;
+  let pend=false;const dib=()=>{if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;r.render(sc,cam)})}};oc.addEventListener('change',dib);
+  const raiz=new T.Group();sc.add(raiz);
+  const mNeg=new T.MeshStandardMaterial({color:0x2b2e33,roughness:.62,metalness:.05,side:T.DoubleSide}),mTpu=new T.MeshStandardMaterial({color:0x8d949c,roughness:.8,side:T.DoubleSide}),mPla=new T.MeshStandardMaterial({color:0x0e1512,roughness:.5}),mVid=new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.13,roughness:.1,depthWrite:false}),mLed=new T.MeshBasicMaterial({color:0x3dffa0}),mCama=new T.MeshStandardMaterial({color:0xd9a400,roughness:.95}),mLin=new T.LineBasicMaterial({color:0x6d747c});
+  let puerta=null,ang=0,anim=0;
+  const geo=a=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));g.computeVertexNormals();return g};
+  const pieza=(a,m)=>{const g=geo(a),o=new T.Group();o.add(new T.Mesh(g,m),new T.LineSegments(new T.EdgesGeometry(g,28),mLin));return o};
+  function limpiar(){raiz.traverse(o=>{o.geometry?.dispose();if(o.isInstancedMesh)o.dispose()});raiz.clear()}
+  function encuadrar(d,az,el,cy=0,cz=0,cx=0){const asp=cam.aspect,k=d/(2*Math.tan(15*Math.PI/180))/Math.min(1,asp*.95);oc.target.set(cx,cy,cz);cam.position.set(cx+k*Math.sin(az)*Math.cos(el),cy+k*Math.sin(el),cz+k*Math.cos(az)*Math.cos(el));oc.update()}
+  let marco='';
+  function modelo(){
+    if(!S)return;limpiar();puerta=null;const by=id=>S.piezas.find(p=>p.id===id);
+    if(vista==='piezas'){
+      const G=new T.Group();G.rotation.x=-Math.PI/2;raiz.add(G);const g=18,[c,d,v,p,e,b,t]=S.piezas,w=S.piezas[0].d[0]+g,h=S.piezas[0].d[1]+g;
+      const pos=[[c,-w,h/2],[d,0,h/2],[v,w,h/2],[p,-w,-h/2],[e,0,-h/2],[b,w-w*.22,-h/2],[t,w+w*.2,-h/2]];
+      for(const [q,x,y] of pos){const o=pieza(q.imp,q.id==='empaque'?mTpu:mNeg);let cx=0;if(q.id==='carcasa'||q.id==='puerta')cx=5.25;o.position.set(x+cx,y,0);G.add(o)}
+      const pl=new T.Mesh(new T.PlaneGeometry(3*w+g,2*h+g),mCama);pl.position.z=-.4;G.add(pl);
+      encuadrar(cam.aspect>1?Math.max(3.75*w/cam.aspect,2.75*h):3.7*w,0,.95,.32*h,h*.02);marco='piezas';dib();return;
+    }
+    raiz.add(pieza(by('carcasa').mon,mNeg),pieza(by('portaplaca').mon,mNeg));
+    const R=S.R,zp=S.big?104.2:102.9,pl=new T.Mesh(new T.BoxGeometry(S.P,S.P,1.6),mPla);pl.position.z=zp+.8;raiz.add(pl);
+    const pts=[];const st=9;for(let x=-Math.floor(R/st);x<=R/st;x++)for(let y=-Math.floor(R/st);y<=R/st;y++)if(Math.hypot(x*st,y*st)<R-9)pts.push([x*st,y*st]);
+    const im=new T.InstancedMesh(new T.SphereGeometry(2.5,10,8),mLed,pts.length),mt=new T.Matrix4();pts.forEach((q,i)=>im.setMatrixAt(i,mt.makeTranslation(q[0],q[1],zp+6.5)));raiz.add(im);
+    puerta=new T.Group();const dn=new T.Group();puerta.position.set(S.XA,0,115);dn.position.set(-S.XA,0,-115);
+    dn.add(pieza(by('puerta').mon,mNeg),pieza(by('visera').mon,mNeg),pieza(by('empaque').mon,mTpu));
+    const vd=new T.Mesh(new T.CylinderGeometry(R,R,3,96),mVid);vd.rotation.x=Math.PI/2;vd.position.z=117.3;dn.add(vd);puerta.add(dn);raiz.add(puerta);
+    ang=vista==='abierto'?-1.95:0;puerta.rotation.y=ang;
+    if(marco!=='armado:'+vista+S.P){marco='armado:'+vista+S.P;encuadre()}dib();
+  }
+  function encuadre(){const D=2*S.A;if(vista==='abierto')encuadrar(D*2.7,.16,.2,-.03*D,90,-.72*D);else encuadrar(D*1.75,-.62,.3,-.03*D,150)}
+  function cambiar(antes){if(!S)return;
+    if(vista==='piezas'||antes==='piezas'){modelo();return}
+    const meta=vista==='abierto'?-1.95:0,a0=ang,t0=performance.now(),dur=matchMedia('(prefers-reduced-motion:reduce)').matches?0:700;marco='armado:'+vista+S.P;encuadre();cancelAnimationFrame(anim);
+    const f=t=>{const k=dur?Math.min(1,Math.max(0,(t-t0)/dur)):1,e=k<.5?2*k*k:1-(2-2*k)**2/2;ang=a0+(meta-a0)*e;puerta.rotation.y=ang;dib();if(k<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)}
+  let pri=true;const ro=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(pri&&S){pri=false;marco='';modelo()}dib()});ro.observe(host);
+  V={modelo,cambiar};if(S)modelo();
+}
+
+// ---------- arranque ----------
+const CDN='https://cdn.jsdelivr.net/npm/manifold-3d@3.5.4/';
+async function motor(){
+  const {default:Module}=await import(CDN+'manifold.js');let bin=null;
+  for(const u of ['manifold.wasm',CDN+'manifold.wasm']){try{const q=await fetch(u);if(q.ok){bin=await q.arrayBuffer();break}}catch(e){}}
+  W=await Module(bin?{wasmBinary:bin}:{locateFile:()=>CDN+'manifold.wasm'});W.setup();
+}
+function empezar(d){if(d&&d.P>=MIN&&d.P<=MAX){P=d.P;vista=d.vista||vista;marcar()}
+  poner(P);
+  iniciarVista().catch(e=>{console.error(e);$('wait').hidden=false;$('wait').textContent='No se pudo abrir la vista 3D en este navegador. Las descargas sí funcionan.'});
+  motor().then(calcular).catch(e=>{console.error(e);$('wait').textContent='No se pudo cargar el modelo. Revisa tu internet y recarga la página.';$('msg').textContent=''})}
+window.claude?.hot?.ready?window.claude.hot.ready(empezar):empezar(null);
+</script>
+</body>
+</html>
